@@ -1,10 +1,14 @@
 # 🔄 Ralph in Gemini CLI Extension
 
+[![CI](https://github.com/arman1o1/ralph-gemini-cli/actions/workflows/ci.yml/badge.svg)](https://github.com/arman1o1/ralph-gemini-cli/actions/workflows/ci.yml)
+[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/downloads/)
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
+
 > *"Iteration over perfection"*
 
-**Ralph** is an extension for the Gemini CLI that enables **autonomous, self-improving development loops**. It allows you to task the AI with a complex goal, and the AI will iterate on it until it is genuinely complete.
+**Ralph** is a zero-dependency Python package and Gemini CLI extension that enables **autonomous, self-improving development loops**. Task Gemini with a complex goal, track every iteration atomically in `.gemini/ralph-loop.local.md`, and stop only when a verified completion promise or iteration budget is reached.
 
------
+![Ralph Loop Workflow](assets/flowchart.png)
 
 ## 📦 Installation
 
@@ -20,7 +24,7 @@ pip install git+https://github.com/arman1o1/ralph-gemini-cli.git
 ```bash
 git clone https://github.com/arman1o1/ralph-gemini-cli.git
 cd ralph-gemini-cli
-pip install -e .
+pip install -e ".[dev]"
 gemini extensions install .
 ```
 
@@ -31,80 +35,77 @@ gemini extensions uninstall ralph-gemini-cli
 pip uninstall ralph-gemini-cli
 ```
 
------
-
 ## 🚀 How to Use (The "Ralph Loop")
 
-A Ralph Loop has three stages: **Start**, **Iterate**, and **Finish**.
+A Ralph Loop follows four stages: **Start**, **Iterate**, **Verify**, and **Finish**.
 
 ### 1. Start a Loop
 
-Tell Ralph what you want to build. This initiates the state file.
-
 ```bash
-ralph start "Build a Python script that scrapes headlines from news.ycombinator.com"
+ralph start "Build a Python script that scrapes headlines from news.ycombinator.com" \
+  --max-iterations 10 \
+  --completion-promise "ALL TESTS PASS"
 ```
 
-**Options:**
+- `-m, --max-iterations <N>`: Stop automatically after `N` iterations (`0` = unlimited).
+- `-p, --completion-promise <TEXT>`: Phrase that signals genuine completion via `<promise>TEXT</promise>`.
+- `-f, --force`: Replace an already-active loop (otherwise `ralph start` refuses to clobber active work).
 
-- `-m 10`: Limit to 10 iterations (prevents infinite loops).
-- `-p "ALL TESTS PASS"`: Set a "Completion Promise". The loop will only end when the AI confirms this condition is true.
-
-### 2. Iterate (Automatic)
-
-Once started, the AI (`ralph-gemini-cli`) will enter an autonomous mode where it:
-
-1. Reads the state file.
-2. Performs a unit of work (e.g., creates a file, runs a test).
-3. Runs `ralph iterate` to log progress.
-4. Repeats until finished.
-
-### 3. Check Status
-
-You can check the progress at any time:
+### 2. Iterate & Track Progress
 
 ```bash
+ralph iterate --summary "Added RSS parser and unit tests"
 ralph status
-```
-
-Or view the full history:
-
-```bash
 ralph history
 ```
 
-### 4. Stop/Cancel
-
-If the loop gets stuck or you want to stop it manually:
+### 3. Verify Completion or Finish
 
 ```bash
+# Check output text (or pipe via stdin) for the completion promise
+ralph check "<promise>ALL TESTS PASS</promise>" --summary "Verified with pytest"
+
+# Or mark complete / cancel / resume explicitly
+ralph complete --summary "Delivered final implementation"
 ralph cancel
+ralph resume
 ```
 
------
+### 4. Machine-Readable JSON & Custom State Paths
+
+Every subcommand supports `--json` and `--state-file <PATH>`, and can be run via `ralph`, `python -m ralph_loop`, or `python -m ralph_loop.cli`:
+
+```bash
+ralph status --json --state-file /tmp/custom-loop.md
+```
 
 ## 💻 Command Reference
 
-| Command | Description |
-| :--- | :--- |
-| `ralph start <prompt>` | Start a new loop with the given task. |
-| `ralph iterate -s <summary>` | manually advance the loop (mostly used by the AI itself). |
-| `ralph status` | Show current iteration, active status, and promise. |
-| `ralph history` | Show a log of all iterations in the current loop. |
-| `ralph cancel` | Stop the current loop immediately. |
-| `ralph resume` | Resume a previously stopped loop. |
-
------
+| CLI Command | Slash Command | Description |
+| :--- | :--- | :--- |
+| `ralph start <prompt>` | `/ralph-loop` | Start a new loop (guards active loops unless `--force` is passed). |
+| `ralph iterate -s <summary>` | `/ralph-iterate` | Advance to the next iteration and append a timestamped history entry. |
+| `ralph status` | `/ralph-status` | Show active status, progress percentage, promise, and prompt. |
+| `ralph history` | `/ralph-history` | Show all recorded iteration summaries and timestamps. |
+| `ralph resume` | `/ralph-resume` | Resume a previously stopped loop. |
+| `ralph cancel` | `/ralph-cancel` | Stop the active loop immediately. |
+| `ralph complete [-s <summary>]` | - | Mark the loop completed with an optional final summary. |
+| `ralph check [text]` | - | Check text or stdin for `<promise>...</promise>` and complete if matched. |
 
 ## 📁 Configuration & State
 
-The extension maintains a state file at `.gemini/ralph-loop.local.md` in your workspace.
+The extension persists state atomically at `.gemini/ralph-loop.local.md` (YAML frontmatter + Markdown prompt body) using JSON-escaped scalar strings so quotes, backslashes, and newlines in summaries round-trip safely.
 
-- **Do not edit this file manually** unless you know what you are doing.
-- It contains the prompt, iteration count, and execution history.
+## 🛠️ Development
 
------
+```bash
+pip install -e ".[dev]"
+ruff check .
+ruff format --check .
+mypy src tests
+pytest -v
+```
 
 ## 📄 License
 
-Apache License 2.0
+Apache License 2.0 – see [LICENSE](LICENSE).

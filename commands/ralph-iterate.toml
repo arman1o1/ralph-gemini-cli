@@ -1,0 +1,12 @@
+description = "Advance the active Ralph loop to the next iteration with a progress summary."
+prompt = """
+Advance the active Ralph loop by running:
+```bash
+python -m ralph_loop iterate --summary "{{args}}"
+```
+
+After advancing:
+1. Check whether the loop can continue or reached `max_iterations`.
+2. Report the new iteration number, progress percentage (if bounded), and summary to the user.
+3. If the loop is still active, continue working on the next unit of progress.
+"""

@@ -20,24 +20,26 @@ This extension enables **Ralph Loops**: self-referential, iterative development 
    > Do NOT use `run_terminal_command` or other variants. Use `Shell` with the exact string below.
 
    ```bash
-   python -m ralph_loop.cli start "<prompt>"
+   python -m ralph_loop start "<prompt>"
    ```
 
+   Pass `--force` only if the user explicitly wants to replace an already-active loop.
+
 2. **Read State**:
-   Read the file `.gemini/ralph-loop.local.md` to confirm the loop is active.
+   Read `.gemini/ralph-loop.local.md` (or run `python -m ralph_loop status --json`) to confirm the loop is active.
 
 3. **Execute Task**:
-   Begin working on the user's prompt (creating files, writing code, etc.).
+   Begin working on the user's prompt (creating files, writing code, running tests, etc.).
 
 4. **Iterate**:
    After making a unit of progress, advance the loop.
 
    ```bash
-   python -m ralph_loop.cli iterate --summary "Brief description of what you did"
+   python -m ralph_loop iterate --summary "Brief description of what you did"
    ```
 
-5. **Loop**:
-   Repeat steps 3 and 4 until the task is complete or max iterations are reached.
+5. **Verify Completion & Loop**:
+   Repeat steps 3 and 4 until the task is complete, the completion promise is verified via `python -m ralph_loop check`, or `max_iterations` is reached.
 
 ---
 
@@ -48,19 +50,7 @@ This extension enables **Ralph Loops**: self-referential, iterative development 
 **Action Reference**:
 
 ```bash
-python -m ralph_loop.cli iterate --summary "<summary>"
-```
-
----
-
-### `/ralph-history`
-
-**Trigger**: User wants to see what happened.
-
-**Action Reference**:
-
-```bash
-python -m ralph_loop.cli history
+python -m ralph_loop iterate --summary "<summary>"
 ```
 
 ---
@@ -72,7 +62,32 @@ python -m ralph_loop.cli history
 **Action Reference**:
 
 ```bash
-python -m ralph_loop.cli status
+python -m ralph_loop status
+```
+
+---
+
+### `/ralph-history`
+
+**Trigger**: User wants to see what happened across iterations.
+
+**Action Reference**:
+
+```bash
+python -m ralph_loop history
+```
+
+---
+
+### `/ralph-resume`
+
+**Trigger**: User resumes a previously stopped loop.
+
+**Action Reference**:
+
+```bash
+python -m ralph_loop resume
+python -m ralph_loop status
 ```
 
 ---
@@ -84,7 +99,7 @@ python -m ralph_loop.cli status
 **Action Reference**:
 
 ```bash
-python -m ralph_loop.cli cancel
+python -m ralph_loop cancel
 ```
 
 ## 🧠 Model Instructions
@@ -94,31 +109,33 @@ python -m ralph_loop.cli cancel
 This file is the **Source of Truth**.
 
 - **Always read it** if you lose context.
-- **Never edit it contextually**. Only modify it via the `ralph_loop.cli` commands.
+- **Never edit it manually**. Only modify it via `python -m ralph_loop` (or `ralph`) commands, which write atomically and escape YAML frontmatter safely.
+- Pass `--json` to any CLI subcommand when you want structured output.
 
 ### Completion Promise
 
-If the user sets a `--completion-promise` (e.g., "ALL TESTS PASS"), you must **verify** this condition is met before stopping.
+If the user sets a `--completion-promise` (e.g., `"ALL TESTS PASS"`), you must **verify** this condition is met before stopping.
 
-When the condition is met, output the promise EXACTLY as follows to signal the CLI to stop:
+When the condition is met, output the promise EXACTLY as follows and verify with `python -m ralph_loop check`:
 
 ```xml
 <promise>THE_PROMISE_TEXT</promise>
 ```
 
 > [!CAUTION]
-> Do NOT output the promise tag unless the condition is genuinely true. False completions break the trust in the loop.
+> Do NOT output the promise tag unless the condition is genuinely true. False completions break trust in the loop.
 
 ### Tool Usage Rules
 
-1. **Shell Tool ONLY**: For all `python -m ralph_loop.cli` commands, use the `Shell` tool.
-2. **No Markdown Rendering**: When running CLI commands, do not try to render the output yourself; just pipe the command result to the user if requested.
+1. **Shell Tool ONLY**: For all `python -m ralph_loop` commands, use the `Shell` tool.
+2. **No Manual State Rewriting**: Always use `start`, `iterate`, `check`, `complete`, `resume`, or `cancel`.
 3. **Conciseness**: Keep iteration summaries short (under 100 chars preferred).
 
 ## 🐛 Troubleshooting
 
 | Issue | Solution |
 | :--- | :--- |
+| **Active Loop Exists** | Run `python -m ralph_loop cancel` first, or pass `--force` to `start`. |
 | **Command Rejected** | Check that you are using the `Shell` tool and not `EditFile`. |
-| **State Corrupt** | Run `ralph cancel` to reset, then `ralph start`. |
-| **Infinite Loop** | Check `max_iterations` in status. If 0 (unlimited), suggest the user manually cancel if stuck. |
+| **State Corrupt** | Run `ralph cancel` to reset, then `ralph start "<prompt>" --force`. |
+| **Infinite Loop** | Check `max_iterations` in status. If `0` (unlimited), suggest the user manually cancel if stuck. |

@@ -1,8 +1,10 @@
 """
 Loop management for Ralph Loop.
 
-Provides functions for setting up, running, and canceling loops.
+Provides functions for setting up, running, completing, and canceling loops.
 """
+
+from __future__ import annotations
 
 import sys
 from datetime import datetime, timezone
@@ -11,12 +13,17 @@ from pathlib import Path
 from ralph_loop.state import DEFAULT_STATE_FILE, RalphState
 
 
+class ActiveLoopError(RuntimeError):
+    """Raised when attempting to start a loop while another loop is already active."""
+
+
 def setup_ralph_loop(
     prompt: str,
     max_iterations: int = 0,
     completion_promise: str | None = None,
     state_file: Path | str = DEFAULT_STATE_FILE,
     quiet: bool = False,
+    force: bool = True,
 ) -> RalphState:
     """
     Set up a new Ralph loop.
@@ -27,25 +34,36 @@ def setup_ralph_loop(
         completion_promise: Phrase that signals completion
         state_file: Path to the state file
         quiet: If True, suppress output
+        force: If False, raise ActiveLoopError if an active loop already exists
 
     Returns:
         The created RalphState
 
     Raises:
         ValueError: If prompt is empty or max_iterations is negative
+        ActiveLoopError: If force is False and an active loop already exists
     """
-    # Validate inputs
     if not prompt.strip():
         raise ValueError("Prompt cannot be empty")
     if max_iterations < 0:
         raise ValueError("max_iterations must be non-negative")
+
+    if not force:
+        existing = RalphState.from_file(state_file)
+        if existing is not None and existing.active:
+            raise ActiveLoopError(
+                f"An active Ralph loop already exists at {state_file} "
+                f"(iteration {existing.iteration}). "
+                "Cancel it first or pass --force to overwrite."
+            )
+
     state = RalphState(
         active=True,
         iteration=1,
         max_iterations=max_iterations,
         completion_promise=completion_promise,
         started_at=datetime.now(timezone.utc),
-        prompt=prompt,
+        prompt=prompt.strip(),
     )
 
     state.save(state_file)
@@ -68,7 +86,7 @@ def cancel_ralph_loop(
         quiet: If True, suppress output
 
     Returns:
-        The final state, or None if no loop was active
+        The final state, or None if no loop was found
     """
     state = RalphState.from_file(state_file)
 
@@ -86,6 +104,47 @@ def cancel_ralph_loop(
         print()
         print(f"Final iteration: {state.iteration}")
         print(f"State file: {state_file}")
+
+    return state
+
+
+def complete_ralph_loop(
+    summary: str = "",
+    state_file: Path | str = DEFAULT_STATE_FILE,
+    quiet: bool = False,
+) -> RalphState | None:
+    """
+    Mark a Ralph loop as completed with an optional summary.
+
+    Args:
+        summary: Optional completion summary to append to history
+        state_file: Path to the state file
+        quiet: If True, suppress output
+
+    Returns:
+        The completed state, or None if no loop was found
+    """
+    state = RalphState.from_file(state_file)
+
+    if state is None:
+        if not quiet:
+            print("❌ No Ralph loop found", file=sys.stderr)
+            print(f"   State file not found: {state_file}", file=sys.stderr)
+        return None
+
+    if not state.active:
+        if not quiet:
+            print("ℹ️ Loop is already stopped")
+        return state
+
+    state.complete(summary=summary)
+    state.save(state_file)
+
+    if not quiet:
+        print("🏁 Ralph loop completed")
+        print(f"   Final iteration: {state.iteration}")
+        if summary:
+            print(f"   Summary: {summary}")
 
     return state
 
@@ -164,10 +223,10 @@ def resume_ralph_loop(
             print("▶️ Ralph loop resumed!")
             print(f"   Continuing from iteration {state.iteration}")
         return state
-    else:
-        if not quiet:
-            print("❌ Could not resume loop")
-        return None
+
+    if not quiet:
+        print("❌ Could not resume loop")
+    return None
 
 
 def run_iteration(
@@ -192,6 +251,7 @@ def run_iteration(
 def check_completion(
     output: str,
     state_file: Path | str = DEFAULT_STATE_FILE,
+    summary: str = "",
 ) -> bool:
     """
     Check if the output signals completion.
@@ -199,17 +259,18 @@ def check_completion(
     Args:
         output: The output text to check
         state_file: Path to the state file
+        summary: Optional summary to record if the promise is fulfilled
 
     Returns:
-        True if the loop should end (promise fulfilled)
+        True if the loop should end (promise fulfilled or no loop exists)
     """
     state = RalphState.from_file(state_file)
 
-    if state is None:
-        return True  # No loop to check
+    if state is None or not state.active:
+        return True
 
     if state.check_promise(output):
-        state.complete()
+        state.complete(summary=summary)
         state.save(state_file)
         return True
 
@@ -227,7 +288,7 @@ def _print_activation(state: RalphState, state_file: Path | str) -> None:
     print(f"Max iterations: {max_iter_display}")
     print(f"Completion promise: {promise_display}")
     print()
-    print(f"To monitor: cat {state_file}")
+    print(f"To monitor: ralph status (state file: {state_file})")
     print("To cancel: ralph cancel")
     print()
     print(state.prompt)

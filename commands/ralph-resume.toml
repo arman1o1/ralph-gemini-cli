@@ -4,17 +4,17 @@ I will resume the stopped Ralph loop and continue the task.
 
 1. **Resume the loop** using the Shell tool:
    ```bash
-   python -m ralph_loop.cli resume
+   python -m ralph_loop resume
    ```
 
 2. **Check the status** to get the original prompt and progress:
    ```bash
-   python -m ralph_loop.cli status
+   python -m ralph_loop status
    ```
 
-3. **Read the state file** to see the full history:
+3. **Review prior iterations** using the cross-platform history command:
    ```bash
-   cat .gemini/ralph-loop.local.md
+   python -m ralph_loop history
    ```
 
 4. **Continue working** on the task described in the state file.

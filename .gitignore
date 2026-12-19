@@ -32,7 +32,7 @@ wheels/
 pip-log.txt
 pip-delete-this-directory.txt
 
-# Unit test / coverage reports
+# Unit test / coverage / linter caches
 htmlcov/
 .tox/
 .nox/
@@ -45,6 +45,8 @@ coverage.xml
 *.py,cover
 .hypothesis/
 .pytest_cache/
+.ruff_cache/
+.mypy_cache/
 
 # Translations
 *.mo
