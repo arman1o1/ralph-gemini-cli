@@ -4,7 +4,7 @@ You are initiating a Ralph loop - an iterative, self-referential development met
 
 **IMPORTANT:** First, run the setup command to create the loop state file:
 ```bash
-python -m ralph_loop.cli start $ARGUMENTS
+python -m ralph_loop.cli start {{args}}
 ```
 
 The command accepts these arguments:
